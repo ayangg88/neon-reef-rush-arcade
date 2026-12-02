@@ -590,15 +590,25 @@ function drawHUD() {
     ctx.fillStyle = G.frenzy > 0 ? '#ffd319' : '#ff2e88';
     ctx.fillRect(W / 2 - w / 2, 86, w * frac, 6);
   }
-  // wave top-right
-  ctx.textAlign = 'right';
-  ctx.font = 'bold 15px system-ui, sans-serif'; ctx.fillStyle = '#7df9ff';
-  ctx.fillText('WAVE', W - 30, 18);
-  ctx.font = 'bold 34px system-ui, sans-serif';
+  // wave top-right — one big high-contrast pill, readable at thumbnail scale
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 36px system-ui, sans-serif';
+  const waveText = 'WAVE ' + G.wave;
+  const tw = ctx.measureText(waveText).width;
+  const pw = tw + 46, ph = 58, px = W - 24 - pw, pillY = 10;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(px, pillY, pw, ph, 16);
+  else ctx.rect(px, pillY, pw, ph);
+  ctx.fillStyle = 'rgba(4,16,32,0.88)';
+  ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#00e5ff';
+  ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(String(G.wave), W - 30, 44);
-  ctx.font = 'bold 14px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  ctx.fillText(G.pearlsCollected + '/' + G.pearlsTarget + ' pearls', W - 30, 70);
+  ctx.fillText(waveText, px + 23, pillY + ph / 2 + 2);
+  ctx.textAlign = 'right';
+  ctx.font = 'bold 15px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillText(G.pearlsCollected + '/' + G.pearlsTarget + ' pearls', W - 24, pillY + ph + 20);
   // dash cooldown bar (bottom centre) + power-up timers — play only
   if (G.mode !== 'play') return;
   const bw = 220, bx = W / 2 - bw / 2, by = H - 30;
@@ -695,8 +705,8 @@ function render() {
   for (const s of G.sharks) drawShark(s);
   drawPlayer();
   drawParticles();
-  if (G.mode !== 'title') drawHUD();
-  if (G.mode === 'title') drawTitle();
+  if (G.mode === 'title') { drawTitle(); drawHUD(); }
+  else drawHUD();
   if (G.mode === 'over') drawOver();
   ctx.restore();
   if (G.flash > 0) {
@@ -710,6 +720,18 @@ function render() {
 }
 
 // ---------- staged screenshot scenes ----------
+// Staged-only density: extra entities for busy action shots. Live gameplay
+// spawn rates (startWave) are untouched — densify() runs only in ?shot=.
+function stageShark(x, y, dir, size) {
+  G.sharks.push({ x, y, dir, speed: rr(70, 110) + G.wave * 7, ph: rr(0, 6.28), nearMissed: false, size: size || 1 });
+}
+function densify(nPearls, nUrchins, sharks, nPowerups, nBubbles) {
+  for (let i = 0; i < nPearls; i++) spawnPearl();
+  for (let i = 0; i < nUrchins; i++) spawnUrchin();
+  for (const s of sharks) stageShark(s[0], s[1], s[2] || 1, s[3]);
+  for (let i = 0; i < nPowerups; i++) spawnPowerup();
+  for (let i = 0; i < nBubbles; i++) G.bubbles.push({ x: rr(0, W), y: rr(0, H), r: rr(2, 7), sp: rr(12, 42), wob: rr(0, 6.28) });
+}
 function stageShot(name) {
   rng = mulberry32(SEED);
   buildReef();
@@ -728,9 +750,12 @@ function stageShot(name) {
     mouse.x = W / 2 + 120; mouse.y = H / 2 - 60; mouse.active = true;
     startWave(2); G.score = 530; G.wave = 2; G.msgT = 0;
     G.pearlsCollected = 3;
-    G.player.invuln = 0;
+    // dense staged action: ~3x the live wave-2 counts, player kept safe
+    densify(12, 4, [[200, 210, 1, 1], [1060, 490, -1, 1.05]], 1, 30);
+    G.player.invuln = 999;
     for (let i = 0; i < 120; i++) update(1 / 60);
     G.player.invuln = 0; G.score = 530; G.wave = 2; G.lives = 3; G.chain = 4; G.combo = 1; G.comboTimer = 2.0; G.frenzy = 0; G.magnet = 0; G.shield = false;
+    burst(300, 300, '#ffd319', 16, 200); burst(980, 240, '#7df9ff', 16, 200); burst(640, 520, '#ff2e88', 16, 200);
   } else if (name === 'frenzy') {
     G.mode = 'play'; G.score = 2870; G.wave = 5; G.lives = 2; G.best = 3120;
     G.chain = 12; G.combo = 3; G.comboTimer = 2.2; G.frenzy = 6.2;
@@ -738,9 +763,12 @@ function stageShot(name) {
     mouse.x = W / 2 + 160; mouse.y = H / 2 - 80; mouse.active = true;
     startWave(5); G.score = 2870; G.wave = 5; G.msgT = 0; G.frenzy = 6.2;
     G.pearlsCollected = 7;
-    for (let i = 0; i < 4; i++) spawnPearl();
+    // dense staged action: ~3x the live wave-5 counts, player kept safe
+    densify(14, 4, [[180, 180, 1, 1.1], [1100, 520, -1, 0.95]], 2, 30);
+    G.player.invuln = 999;
     for (let i = 0; i < 120; i++) update(1 / 60);
     G.player.invuln = 0; G.frenzy = 6.2; G.score = 2870; G.lives = 2; G.chain = 12; G.combo = 3; G.comboTimer = 2.2;
+    burst(260, 260, '#ffd319', 18, 220); burst(1020, 220, '#7df9ff', 18, 220); burst(620, 540, '#ff2e88', 18, 220);
   } else if (name === 'over') {
     G.mode = 'over'; G.score = 1980; G.wave = 4; G.lives = 0; G.best = 3120; G.pearlsTarget = 14; G.pearlsCollected = 9;
     G.player = newPlayer(W / 2, H / 2 + 120);
